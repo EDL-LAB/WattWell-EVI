@@ -72,6 +72,22 @@ class RenewalTests(unittest.TestCase):
                 renewal.renew('evi', self.data)
             request.assert_not_called()
 
+    def test_manual_renewal_skips_only_the_eight_hour_threshold(self):
+        with self.local() as (_, dirs), patch.object(renewal, 'verified_renewal') as issue, \
+                patch.object(renewal, 'refresh_evi') as refresh:
+            chain = dirs['evi'] / 'server-chain.pem'
+            issue.return_value = chain.read_bytes()
+            self.assertGreater(renewal.expiry(chain) - time.time(), 8 * 3600)
+            renewal.renew('evi', self.data, force=True)
+            issue.assert_called_once()
+            refresh.assert_called_once()
+            issue.reset_mock()
+            refresh.reset_mock()
+            with patch.object(renewal, 'expiry', return_value=time.time() - 1), self.assertRaisesRegex(ValueError, 'expired'):
+                renewal.renew('evi', self.data, force=True)
+            issue.assert_not_called()
+            refresh.assert_not_called()
+
     def test_due_certificate_validated_before_install_and_private_key_preserved(self):
         for device, role in (('evi', 'server'), ('rpi', 'client')):
             for wrong_identity in (False, True):

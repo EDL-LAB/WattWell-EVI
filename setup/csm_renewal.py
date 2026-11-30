@@ -165,12 +165,12 @@ def verified_renewal(data, role, chain, key, root, step):
     return candidate_bytes
 
 
-def renew(device, data, refresh_only=False):
+def renew(device, data, refresh_only=False, *, force=False):
     state = https.protected(pki.STATE / device, directory=True)
     with (state / 'renewal.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         directory, role, chain, key, root = identity(device, data)
-        if not refresh_only and expiry(chain) - time.time() <= 8 * 3600:
+        if not refresh_only and (force or expiry(chain) - time.time() <= 8 * 3600):
             step = https.protected(INSTALL / 'step')
             candidate_bytes = verified_renewal(data, role, chain, key, root, step)
             pki.write(chain, candidate_bytes, 0o644, backup=True)
@@ -314,6 +314,7 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--apply', action='store_true', help='install the local renewal tool and timer')
     action.add_argument('--refresh', action='store_true', help='load an already reissued certificate without changing charging configuration')
+    action.add_argument('--renew-now', action='store_true', help='issue and load a fresh certificate now')
     action.add_argument('--run', choices=('evi', 'rpi'), help=argparse.SUPPRESS)
     args = parser.parse_args()
     if os.geteuid() != 0:
@@ -324,10 +325,10 @@ def main():
     print('Local CSM certificate renewal; role: ' + device + '. No charging service restart.')
     if args.apply:
         install(device, data)
-    elif args.run or args.refresh:
+    elif args.run or args.refresh or args.renew_now:
         if args.refresh and device == 'rpi':
             backend_ready()
-        renew(device, data, refresh_only=args.refresh)
+        renew(device, data, refresh_only=args.refresh, force=args.renew_now)
     else:
         identity(device, data)
         print('Preview: --refresh loads an already reissued certificate; --apply installs the verified tool and hourly timer.')

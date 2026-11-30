@@ -62,6 +62,15 @@ also loads the recovered certificate into the existing Caddy 2.11.9 process
 using SIGUSR1 and verifies the certificate actually served over TLS. CSM is
 not stopped or restarted. There is no HTTP authorization/start/stop command.
 
+To test issuance and reload immediately with the existing valid certificate:
+
+```sh
+sudo sh setup/csm-renewal.sh --renew-now
+```
+
+This invokes the same renewal and verification steps as the timer, bypassing
+only the eight-hour threshold. The next hourly run keeps its normal schedule.
+
 ## 4. Enable renewal on the RPi HMI
 
 From the checkout actually used by `evcharger-backend.service`:
